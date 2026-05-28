@@ -1,0 +1,212 @@
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:transparent;color:var(--color-text-primary)}
+.app{max-width:600px;margin:0 auto;padding:2rem 1rem 3rem}
+.header{margin-bottom:2rem}
+.header h1{font-family:'DM Serif Display',serif;font-size:2.4rem;font-weight:400;letter-spacing:-0.5px;color:var(--color-text-primary);line-height:1.1}
+.header p{font-size:13px;color:var(--color-text-secondary);margin-top:4px}
+.input-row{display:flex;gap:8px;margin-bottom:1.5rem}
+.input-row input{flex:1;padding:10px 14px;font-size:15px;font-family:'DM Sans',sans-serif;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary);outline:none;transition:border-color .15s}
+.input-row input:focus{border-color:var(--color-border-primary);box-shadow:0 0 0 2px rgba(128,128,128,.12)}
+.input-row input::placeholder{color:var(--color-text-tertiary)}
+.btn-add{padding:10px 18px;font-size:14px;font-family:'DM Sans',sans-serif;font-weight:500;background:var(--color-text-primary);color:var(--color-background-primary);border:none;border-radius:var(--border-radius-md);cursor:pointer;white-space:nowrap;transition:opacity .15s}
+.btn-add:hover{opacity:.8}
+.error{font-size:12px;color:var(--color-text-danger);margin:-10px 0 12px;padding-left:2px}
+.filters{display:flex;gap:4px;margin-bottom:1rem;border-bottom:0.5px solid var(--color-border-tertiary);padding-bottom:12px}
+.filter-btn{padding:5px 14px;font-size:13px;font-family:'DM Sans',sans-serif;font-weight:400;background:transparent;border:0.5px solid transparent;border-radius:var(--border-radius-md);cursor:pointer;color:var(--color-text-secondary);transition:all .15s}
+.filter-btn:hover{color:var(--color-text-primary);background:var(--color-background-secondary)}
+.filter-btn.active{color:var(--color-text-primary);background:var(--color-background-secondary);border-color:var(--color-border-secondary);font-weight:500}
+.stats{font-size:12px;color:var(--color-text-tertiary);margin-left:auto;padding:5px 0;align-self:center}
+.task-list{display:flex;flex-direction:column;gap:2px}
+.task-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:var(--border-radius-md);border:0.5px solid transparent;transition:border-color .15s,background .15s}
+.task-item:hover{background:var(--color-background-secondary);border-color:var(--color-border-tertiary)}
+.task-item.done .task-text{text-decoration:line-through;color:var(--color-text-tertiary)}
+.checkbox{width:18px;height:18px;border-radius:50%;border:0.5px solid var(--color-border-secondary);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s}
+.checkbox:hover{border-color:var(--color-border-primary)}
+.checkbox.checked{background:var(--color-text-primary);border-color:var(--color-text-primary)}
+.check-icon{width:10px;height:10px;stroke:var(--color-background-primary);stroke-width:2.5;fill:none}
+.task-text{flex:1;font-size:15px;line-height:1.4;color:var(--color-text-primary);word-break:break-word}
+.edit-input{flex:1;padding:2px 6px;font-size:15px;font-family:'DM Sans',sans-serif;border:0.5px solid var(--color-border-secondary);border-radius:4px;background:var(--color-background-primary);color:var(--color-text-primary);outline:none}
+.edit-input:focus{border-color:var(--color-border-primary)}
+.task-actions{display:flex;gap:2px;opacity:0;transition:opacity .15s;flex-shrink:0}
+.task-item:hover .task-actions,.task-item:focus-within .task-actions{opacity:1}
+.icon-btn{width:28px;height:28px;border:none;background:transparent;cursor:pointer;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--color-text-secondary);transition:background .15s,color .15s}
+.icon-btn:hover{background:var(--color-background-primary);color:var(--color-text-primary)}
+.icon-btn.del:hover{color:var(--color-text-danger)}
+.empty{text-align:center;padding:3rem 1rem;color:var(--color-text-tertiary);font-size:14px}
+.empty-icon{font-size:32px;margin-bottom:10px;color:var(--color-border-secondary)}
+.divider{height:0.5px;background:var(--color-border-tertiary);margin:1rem 0}
+</style>
+
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">To-Do Application — manage, filter, and track your tasks</h2>
+
+<div class="app">
+  <div class="header">
+    <h1>My Tasks</h1>
+    <p id="date-label"></p>
+  </div>
+
+  <div class="input-row">
+    <input id="task-input" type="text" placeholder="Add a new task…" maxlength="200" />
+    <button class="btn-add" id="add-btn">Add task</button>
+  </div>
+  <div class="error" id="error-msg" style="display:none">Please enter a task before adding.</div>
+
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="active">Active</button>
+    <button class="filter-btn" data-filter="completed">Completed</button>
+    <span class="stats" id="stats"></span>
+  </div>
+
+  <div class="task-list" id="task-list"></div>
+</div>
+
+<script>
+const STORAGE_KEY = 'tasks_v1';
+let tasks = [];
+let filter = 'all';
+let editingId = null;
+
+function load() {
+  try { tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { tasks = []; }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+function filteredTasks() {
+  if (filter === 'active') return tasks.filter(t => !t.done);
+  if (filter === 'completed') return tasks.filter(t => t.done);
+  return tasks;
+}
+
+function render() {
+  const list = document.getElementById('task-list');
+  const remaining = tasks.filter(t => !t.done).length;
+  document.getElementById('stats').textContent = remaining === 1 ? '1 task remaining' : `${remaining} tasks remaining`;
+
+  const visible = filteredTasks();
+  if (visible.length === 0) {
+    const msgs = { all: 'No tasks yet — add one above!', active: 'No active tasks. Nice work!', completed: 'No completed tasks yet.' };
+    list.innerHTML = `<div class="empty"><div class="empty-icon"><i class="ti ti-clipboard" aria-hidden="true"></i></div>${msgs[filter]}</div>`;
+    return;
+  }
+
+  list.innerHTML = '';
+  visible.forEach(task => {
+    const item = document.createElement('div');
+    item.className = 'task-item' + (task.done ? ' done' : '');
+    item.dataset.id = task.id;
+
+    const check = document.createElement('div');
+    check.className = 'checkbox' + (task.done ? ' checked' : '');
+    check.setAttribute('role', 'checkbox');
+    check.setAttribute('aria-checked', task.done);
+    check.setAttribute('tabindex', '0');
+    check.innerHTML = task.done ? `<svg class="check-icon" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3"/></svg>` : '';
+    check.onclick = () => toggle(task.id);
+    check.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') toggle(task.id); };
+
+    let mid;
+    if (editingId === task.id) {
+      mid = document.createElement('input');
+      mid.className = 'edit-input';
+      mid.value = task.text;
+      mid.setAttribute('aria-label', 'Edit task');
+      mid.onkeydown = e => {
+        if (e.key === 'Enter') confirmEdit(task.id, mid.value);
+        if (e.key === 'Escape') { editingId = null; render(); }
+      };
+      mid.onblur = () => confirmEdit(task.id, mid.value);
+      setTimeout(() => { mid.focus(); mid.select(); }, 0);
+    } else {
+      mid = document.createElement('span');
+      mid.className = 'task-text';
+      mid.textContent = task.text;
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'task-actions';
+
+    if (editingId !== task.id) {
+      const editBtn = document.createElement('button');
+      editBtn.className = 'icon-btn';
+      editBtn.setAttribute('aria-label', 'Edit task');
+      editBtn.innerHTML = '<i class="ti ti-edit" style="font-size:16px" aria-hidden="true"></i>';
+      editBtn.onclick = () => { editingId = task.id; render(); };
+      actions.appendChild(editBtn);
+    }
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'icon-btn del';
+    delBtn.setAttribute('aria-label', 'Delete task');
+    delBtn.innerHTML = '<i class="ti ti-trash" style="font-size:16px" aria-hidden="true"></i>';
+    delBtn.onclick = () => remove(task.id);
+    actions.appendChild(delBtn);
+
+    item.appendChild(check);
+    item.appendChild(mid);
+    item.appendChild(actions);
+    list.appendChild(item);
+  });
+}
+
+function addTask() {
+  const input = document.getElementById('task-input');
+  const err = document.getElementById('error-msg');
+  const text = input.value.trim();
+  if (!text) { err.style.display = 'block'; input.focus(); return; }
+  err.style.display = 'none';
+  tasks.unshift({ id: uid(), text, done: false, created: Date.now() });
+  save(); render();
+  input.value = '';
+  input.focus();
+}
+
+function toggle(id) {
+  const t = tasks.find(t => t.id === id);
+  if (t) { t.done = !t.done; save(); render(); }
+}
+
+function remove(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  if (editingId === id) editingId = null;
+  save(); render();
+}
+
+function confirmEdit(id, val) {
+  const text = val.trim();
+  if (text) { const t = tasks.find(t => t.id === id); if (t) t.text = text; }
+  editingId = null;
+  save(); render();
+}
+
+document.getElementById('add-btn').onclick = addTask;
+document.getElementById('task-input').onkeydown = e => {
+  if (e.key === 'Enter') addTask();
+  if (e.value && e.value.trim()) document.getElementById('error-msg').style.display = 'none';
+};
+document.getElementById('task-input').oninput = () => {
+  if (document.getElementById('task-input').value.trim()) document.getElementById('error-msg').style.display = 'none';
+};
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.onclick = () => {
+    filter = btn.dataset.filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    editingId = null;
+    render();
+  };
+});
+
+const d = new Date();
+document.getElementById('date-label').textContent = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+load();
+render();
+</script>
